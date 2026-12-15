@@ -14,6 +14,10 @@ function Invoke-Waymark {
     $previous = [Console]::OutputEncoding
     try {
         [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+        # 5.1 はリダイレクトした stderr を NativeCommandError として扱う。
+        # この関数内だけで中断を防ぎ、Rust の stderr と終了コードをそのまま返す。
+        $ErrorActionPreference = 'Continue'
+        $PSNativeCommandUseErrorActionPreference = $false
         if ($Command -cin 'cd','c') {
             $destination = & $script:Exe @values
             if ($LASTEXITCODE -eq 0) {

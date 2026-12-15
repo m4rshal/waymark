@@ -19,10 +19,31 @@ try {
     Assert-Waymark ((wm -v) -ceq $versionText -and $LASTEXITCODE -eq 0) '-v'
     Assert-Waymark ((wm --version) -ceq $versionText -and $LASTEXITCODE -eq 0) '--version'
     Assert-Waymark ((wm add 日本語 $path) -ceq '登録しました: 日本語') 'add'
-    $ErrorActionPreference = 'Continue'
-    $failure = wm cd 日本誤 2>&1
-    $ErrorActionPreference = 'Stop'
-    Assert-Waymark ($LASTEXITCODE -ne 0 -and $PWD.Path -eq $root -and "$failure" -match '候補: 日本語') '候補だけ表示'
+    # CI の親スコープが Stop でも、呼び出し元の設定に依存せず異常終了を検査する。
+    $module = Get-Module Waymark
+    # -File で起動したローカル実行でも CI と同じ条件にする。テスト用モジュールのみに設定する。
+    & $module {
+        $script:ErrorActionPreference = 'Stop'
+        $script:PSNativeCommandUseErrorActionPreference = $true
+    }
+    foreach ($preference in 'Continue','Stop') {
+        & {
+            $ErrorActionPreference = $preference
+            foreach ($name in '日本誤','missing') {
+                $expected = "Waymark: 未登録: $name"
+                if ($name -eq '日本誤') { $expected += '（候補: 日本語）' }
+                $failure = wm cd $name 2>&1
+                Assert-Waymark ($LASTEXITCODE -eq 1 -and $PWD.Path -eq $root) "cd 失敗時の状態 ($preference)"
+                Assert-Waymark ("$failure" -ceq $expected) "stderr ($preference): $failure"
+                $output = wm c $name
+                Assert-Waymark ($LASTEXITCODE -eq 1 -and $PWD.Path -eq $root -and $null -eq $output) "非転送時の状態 ($preference)"
+            }
+            $failure = wm show missing 2>&1
+            Assert-Waymark ($LASTEXITCODE -eq 1 -and "$failure" -ceq 'Waymark: 未登録: missing') 'show の異常終了'
+            Assert-Waymark ($ErrorActionPreference -eq $preference) '呼び出し元の設定保持'
+        }
+    }
+    Assert-Waymark ((& $module { $ErrorActionPreference -eq 'Stop' -and $PSNativeCommandUseErrorActionPreference })) 'モジュールの設定保持'
     Assert-Waymark ((wm show 日本語) -eq $path) 'show'
     Assert-Waymark ((TabExpansion2 'wm cd 日' 7).CompletionMatches.CompletionText -contains '日本語') '補完'
     Assert-Waymark (@(wm c 日本語).Count -eq 0) 'c 無出力'
@@ -39,11 +60,18 @@ try {
     Assert-Waymark (@(wm ls).Count -eq 2) 'import'
     Assert-Waymark ((Get-Alias cd).Definition -eq $cdBefore) 'cd 衝突'
     Remove-Module Waymark
-    function wm { '既存' }
-    Import-Module "$Source\Waymark.psd1"
-    Assert-Waymark ((wm) -eq '既存') 'wm 衝突'
-    Assert-Waymark ((Invoke-Waymark version) -like 'Waymark *') '完全名'
-    Remove-Module Waymark
+    # -Command から実行した場合もモジュールから見える位置に既存コマンドを用意する。
+    if (Test-Path Function:\global:wm) { throw 'テスト用の独立したシェルが必要です。' }
+    function global:wm { '既存' }
+    try {
+        Import-Module "$Source\Waymark.psd1"
+        Assert-Waymark ((wm) -eq '既存') 'wm 衝突'
+        Assert-Waymark ((Invoke-Waymark version) -like 'Waymark *') '完全名'
+        Remove-Module Waymark
+    } finally {
+        Remove-Item -LiteralPath Function:\wm
+    }
+    Assert-Waymark (!(Test-Path Function:\global:wm)) 'テスト用関数の削除'
     $marker = "$root\Modules\Waymark\.waymark-installed"
     [IO.File]::WriteAllText($marker,'unknown')
     foreach ($script in 'install.ps1','uninstall.ps1') {
