@@ -19,3 +19,7 @@ jobs:
         run: ./tests/integration.ps1
       - shell: pwsh
         run: ./tests/integration.ps1
+      - shell: pwsh
+        run: ./build-setup.ps1
+      - shell: pwsh
+        run: ./winget/generate.ps1 -Installer ./target/Waymark-Setup-0.3.0-windows-x64.exe

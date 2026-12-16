@@ -1,4 +1,4 @@
-# Waymark 0.2.0
+# Waymark 0.3.0
 
 Windows 用のディレクトリブックマークです。Rust 製の waymark.exe が名前解決、保存、Explorer 起動を担当します。PowerShell モジュールが引数を転送し、Tab 補完と親シェルでの移動を提供します。通常の `cd` はそのまま使えます。
 
@@ -6,9 +6,20 @@ Windows 用のディレクトリブックマークです。Rust 製の waymark.e
 
 Windows x64 の Windows PowerShell 5.1 または PowerShell 7.x で利用できます。
 
+### CLI インストーラー（推奨）
+
+Release の Setup EXE と SHA-256 を取得し、Get-FileHash で照合してから実行します。
+
+```powershell
+.\Waymark-Setup-0.3.0-windows-x64.exe
+.\Waymark-Setup-0.3.0-windows-x64.exe status
+```
+
+新しい PowerShell で `wm version` を実行してください。両方の PowerShell のユーザーモジュール領域に導入します。管理者権限や Rust は不要です。更新・修復・削除は同じ Setup EXE の `update`、`repair`、`uninstall` を使用します。非対話操作には `--silent` を指定します。登録データは削除しません。Windows 設定のインストールされているアプリからも削除できます。Setup はユーザーの LocalAppData に永続配置されます。削除後も Setup 自体は残ります。WinGet 公式登録は準備中です。未署名の EXE・モジュールは端末のポリシーによって実行が制限されます。
+
 ### 配布 ZIP から導入
 
-`Get-FileHash .\Waymark-0.2.0-windows-x64.zip -Algorithm SHA256` で信頼できる配布元のチェックサムと照合し、ZIP を展開してください。展開先で以下を実行します。Rust は不要です。スクリプトは未署名のため、組織や端末の実行ポリシーによっては実行できません。
+`Get-FileHash .\Waymark-0.3.0-windows-x64.zip -Algorithm SHA256` で信頼できる配布元のチェックサムと照合し、ZIP を展開してください。展開先で以下を実行します。Rust は不要です。スクリプトは未署名のため、組織や端末の実行ポリシーによっては実行できません。
 
 ### ソースから導入
 
@@ -86,3 +97,5 @@ pwsh.exe -NoProfile -File .\tests\integration.ps1
 リポジトリで `.\package.ps1` を実行すると、Windows x64 用 ZIP と SHA-256 ファイルを target 配下に生成します。
 
 [変更履歴](CHANGELOG.md) · [ライセンス](LICENSE)
+
+CLI インストーラーのビルドと制約は [docs/installer.md](docs/installer.md) を参照してください。
