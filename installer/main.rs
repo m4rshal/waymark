@@ -142,7 +142,7 @@ struct Target {
     applied: bool,
 }
 
-fn transact(doc: &Path, action: &str) -> Result<()> {
+fn transact_with(doc: &Path, action: &str, finalize: impl FnOnce() -> Result<()>) -> Result<()> {
     let mut targets = Vec::new();
     let mut locks: Vec<File> = Vec::new();
     // 先に両方の導入先を検証し、片方だけの更新を避ける。
@@ -166,7 +166,7 @@ fn transact(doc: &Path, action: &str) -> Result<()> {
         if exists(&staged)? || exists(&backup)? {
             return fail(format!("前回の作業領域が残っています。手動確認が必要です: {}", modules.display()));
         }
-        if installed && action != "uninstall" {
+        if installed {
             if let Some(v) = manifest_version(&dest)? {
                 if v > parse_version(VERSION)? { return fail("ダウングレードは許可されていません。"); }
             }
@@ -187,6 +187,7 @@ fn transact(doc: &Path, action: &str) -> Result<()> {
                 t.applied = true;
             }
         }
+        finalize()?;
         Ok(())
     })();
     if let Err(e) = operation {
@@ -212,6 +213,14 @@ fn transact(doc: &Path, action: &str) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
+fn transact(doc: &Path, action: &str) -> Result<()> {
+    transact_with(doc, action, || Ok(()))
+}
+
+#[cfg(windows)]
+mod registration;
+
 fn help() {
     println!("Waymark Setup {VERSION}\nsetup [install|update|repair|uninstall|status] [--silent]\nsetup --help / --version");
 }
@@ -234,7 +243,10 @@ fn run() -> Result<()> {
         for shell in ["WindowsPowerShell", "PowerShell"] {
             let path = doc.join(shell).join("Modules").join("Waymark");
             if inspect(&path)? {
-                println!("{shell}: {:?}", manifest_version(&path)?);
+                match manifest_version(&path)? {
+                    Some((a,b,c)) => println!("{shell}: {a}.{b}.{c}"),
+                    None => println!("{shell}: バージョン不明"),
+                }
             } else { println!("{shell}: 未導入"); }
         }
         return Ok(());
@@ -247,12 +259,18 @@ fn run() -> Result<()> {
         io::stdin().read_line(&mut answer)?;
         if !matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
             println!("中止しました。");
-            return Ok(());
+            std::process::exit(1602);
         }
     }
-    transact(&doc, action)?;
-    println!("完了しました。登録データは保持されます。新しい PowerShell を起動してください。");
-    Ok(())
+    #[cfg(windows)]
+    registration::apply(&doc, action)?;
+    #[cfg(not(windows))]
+    return fail("Windows 専用です。");
+    #[cfg(windows)]
+    {
+        println!("完了しました。登録データは保持されます。新しい PowerShell を起動してください。");
+        Ok(())
+    }
 }
 
 fn main() {
@@ -266,6 +284,16 @@ mod tests {
     fn versions() {
         assert!(parse_version("0.10.0").unwrap() > parse_version("0.3.0").unwrap());
         assert!(parse_version("0.3").is_err());
+    }
+    #[test]
+    fn rollback_on_registration_failure() {
+        let root = std::env::temp_dir().join(format!("waymark-rollback-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        assert!(transact_with(&root, "install", || fail("登録失敗")).is_err());
+        for shell in ["WindowsPowerShell", "PowerShell"] {
+            assert!(!root.join(shell).join("Modules").join("Waymark").exists());
+        }
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn install_update_remove() {
