@@ -143,21 +143,27 @@ pub(super) fn apply(doc: &Path, action: &str) -> Result<()> {
             if parse_version(&v)? > parse_version(VERSION)? { return fail("新しい版は古い Setup で変更できません。"); }
         }
     }
-    let exe = root.join(format!("Waymark-Setup-{VERSION}.exe"));
+    let mut exe = root.join(format!("Waymark-Setup-{VERSION}.exe"));
     let mut created = false;
     if action != "uninstall" {
         let source = std::env::current_exe()?;
         let bytes = fs::read(source)?;
-        if exists(&exe)? {
-            if !exe.is_file() || fs::read(&exe)? != bytes {
-                return fail("同じバージョンの異なる Setup が存在します。正式版を使用してください。");
+        // 開発版と正式版の同一バージョンでも、安全に別ファイルへ配置する。
+        // 実行中の旧 Setup を上書きせず、登録先だけを切り替える。
+        let mut suffix = 0u32;
+        loop {
+            if !exists(&exe)? {
+                let mut file = OpenOptions::new().write(true).create_new(true).open(&exe)?;
+                let write = file.write_all(&bytes).and_then(|()| file.sync_all());
+                drop(file);
+                if let Err(e) = write { let _ = fs::remove_file(&exe); return Err(e.into()); }
+                created = true;
+                break;
             }
-        } else {
-            let mut file = OpenOptions::new().write(true).create_new(true).open(&exe)?;
-            let write = file.write_all(&bytes).and_then(|()| file.sync_all());
-            drop(file);
-            if let Err(e) = write { let _ = fs::remove_file(&exe); return Err(e.into()); }
-            created = true;
+            if !exe.is_file() { return fail("Setup の配置先がファイルではありません。"); }
+            if fs::read(&exe)? == bytes { break; }
+            suffix = suffix.checked_add(1).ok_or_else(|| io::Error::other("Setup の配置先が不足しています。"))?;
+            exe = root.join(format!("Waymark-Setup-{VERSION}-{suffix}.exe"));
         }
     }
     let result = transact_with(doc,action, || {
