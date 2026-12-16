@@ -15,7 +15,7 @@ Release の Setup EXE と SHA-256 を取得し、Get-FileHash で照合してか
 .\Waymark-Setup-0.3.0-windows-x64.exe status
 ```
 
-新しい PowerShell で `wm version` を実行してください。両方の PowerShell のユーザーモジュール領域に導入します。管理者権限や Rust は不要です。更新・修復・削除は同じ Setup EXE の `update`、`repair`、`uninstall` を使用します。非対話操作には `--silent` を指定します。登録データは削除しません。Windows 設定のインストールされているアプリからも削除できます。Setup はユーザーの LocalAppData に永続配置されます。削除後も Setup 自体は残ります。WinGet 公式登録は現在アーカイブ（保留）しています。MSIX の配布方式を検証後、必要に応じて再検討します。未署名の EXE・モジュールは端末のポリシーによって実行が制限されます。
+新しい PowerShell で `wm version` を実行してください。両方の PowerShell のユーザーモジュール領域に導入します。管理者権限や Rust は不要です。更新・修復・削除は同じ Setup EXE の `update`、`repair`、`uninstall` を使用します。非対話操作には `--silent` を指定します。登録データは削除しません。Windows 設定のインストールされているアプリからも削除できます。Setup はユーザーの LocalAppData に永続配置されます。削除後も Setup 自体は残ります。WinGet 公式登録はアーカイブしています。GitHub Releases を主配布先として維持します。未署名の EXE・モジュールは端末のポリシーによって実行が制限されます。
 
 ### 配布 ZIP から導入
 
@@ -98,4 +98,4 @@ pwsh.exe -NoProfile -File .\tests\integration.ps1
 
 [変更履歴](CHANGELOG.md) · [ライセンス](LICENSE)
 
-CLI インストーラーのビルドと制約は [docs/installer.md](docs/installer.md) を参照してください。WinGet の旧実装は [archive/winget/README.md](archive/winget/README.md) に保管しています。
+CLI インストーラーのビルドと制約は [docs/installer.md](docs/installer.md)、リリース手順と Artifact Attestations は [docs/release.md](docs/release.md) を参照してください。WinGet の旧実装は [archive/winget/README.md](archive/winget/README.md) に保管しています。
