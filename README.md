@@ -99,3 +99,7 @@ pwsh.exe -NoProfile -File .\tests\integration.ps1
 [変更履歴](CHANGELOG.md) · [ライセンス](LICENSE)
 
 CLI インストーラーのビルドと制約は [docs/installer.md](docs/installer.md) を参照してください。
+
+## Code signing policy
+
+Waymark のコード署名方針と現在の申請状況は [Code signing policy](docs/code-signing-policy.md) を参照してください。現行リリースは未署名です。
